@@ -239,7 +239,7 @@ const ROUTES = {
   'Cranbourne': TUNNEL + ',' + DANDENONG + ',Lynbrook,Merinda Park,Cranbourne',
   'Pakenham': TUNNEL + ',' + DANDENONG + ',Hallam,Narre Warren,Berwick,Beaconsfield,Officer,Cardinia Road,Pakenham,East Pakenham',
   'Sunbury': TUNNEL + ',Footscray,Middle Footscray,West Footscray,Tottenham,Sunshine,Albion,Ginifer,St Albans,Keilor Plains,Watergardens,Diggers Rest,Sunbury',
-  'Frankston': 'Richmond,South Yarra,Hawksburn,Toorak,Armadale,Malvern,Caulfield,Glenhuntly,Ormond,McKinnon,Bentleigh,Patterson,Moorabbin,Highett,Southland,Cheltenham,Mentone,Parkdale,Mordialloc,Aspendale,Edithvale,Chelsea,Bonbeach,Carrum,Seaford,Kananook,Frankston',
+  'Frankston': 'Richmond,South Yarra,Hawksburn,Toorak,Armadale,Malvern,Caulfield,Glen Huntly,Ormond,McKinnon,Bentleigh,Patterson,Moorabbin,Highett,Southland,Cheltenham,Mentone,Parkdale,Mordialloc,Aspendale,Edithvale,Chelsea,Bonbeach,Carrum,Seaford,Kananook,Frankston',
   'Stony Point': 'Frankston,Leawarra,Baxter,Somerville,Tyabb,Hastings,Bittern,Morradoo,Crib Point,Stony Point',
   'Sandringham': 'Richmond,South Yarra,Prahran,Windsor,Balaclava,Ripponlea,Elsternwick,Gardenvale,North Brighton,Middle Brighton,Brighton Beach,Hampton,Sandringham',
   'Werribee': WEST + ',Seaholme,Altona,Westona,Laverton,Aircraft,Williams Landing,Hoppers Crossing,Werribee',
@@ -306,16 +306,18 @@ async function lookupBatch(names) {
   for (let i = 0; i < wiki.length; i += 20) {
     const chunk = wiki.slice(i, i + 20);
     const titles = chunk.flatMap(candidates);
-    const u = `${API}?action=query&format=json&origin=*&redirects=1&prop=pageimages|extracts&piprop=thumbnail|name&pithumbsize=1200&exintro=1&explaintext=1&exsentences=2&exlimit=max&titles=${encodeURIComponent(titles.join('|'))}`;
+    const u = `${API}?action=query&format=json&origin=*&redirects=1&prop=pageimages|description&piprop=thumbnail|name&pithumbsize=1200&pilimit=max&titles=${encodeURIComponent(titles.join('|'))}`;
     const j = await (await fetch(u)).json();
     const redir = {}; (j.query.redirects || []).forEach(r => redir[r.from] = r.to);
     const norm = {}; (j.query.normalized || []).forEach(x => norm[x.from] = x.to);
     const pages = {}; Object.values(j.query.pages || {}).forEach(p => pages[p.title] = p);
     for (const n of chunk) {
       let found = null;
-      for (const t0 of candidates(n)) {
+      for (const [k, t0] of candidates(n).entries()) {
         const t1 = norm[t0] || t0, t = redir[t1] || t1, p = pages[t];
-        if (p && p.thumbnail && /Melbourne|Victoria/.test(p.extract || '') && !/\.svg$/i.test(p.pageimage || '')) {
+        // "X railway station, Melbourne" titles only need to be in Australia; bare titles must say Melbourne/Victoria
+        const here = k === 0 ? /Melbourne|Victoria|Australia/ : /Melbourne|Victoria/;
+        if (p && p.thumbnail && here.test(p.description || '') && !/\.svg$/i.test(p.pageimage || '')) {
           found = { src: p.thumbnail.source, file: p.pageimage }; break;
         }
       }
@@ -328,10 +330,10 @@ async function lookupBatch(names) {
 // ---------- Round building ----------
 function distractors(answer, r) {
   const s = ST[answer], pool = new Set();
-  // two stations from the same line(s), near-ish, then one from anywhere
+  // one station from the same line(s), near-ish, then two from anywhere
   const near = [];
   s.lines.forEach(l => { const list = ROUTES[l].split(','); const i = list.indexOf(answer); list.forEach((n, k) => { if (n !== answer && Math.abs(k - i) <= 6) near.push(n); }); });
-  shuffle([...new Set(near)], r).slice(0, 2).forEach(n => pool.add(n));
+  shuffle([...new Set(near)], r).slice(0, 1).forEach(n => pool.add(n));
   for (const n of shuffle(NAMES, r)) { if (pool.size >= 3) break; if (n !== answer) pool.add(n); }
   return [...pool];
 }
