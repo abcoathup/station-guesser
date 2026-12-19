@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Station Guesser">
+<title>Station Guesser</title>
+<meta name="description" content="Look at a photo of a Melbourne train station and guess which one it is. Ten stations a day.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Station Guesser">
+<meta property="og:description" content="Can you name the Melbourne train station from the photo? Ten new stations every day.">
+<meta property="og:url" content="https://abcoathup.github.io/station-guesser/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --ink: #3c3c3c; --soft: #777; --line: #e5e5e5;
+    --green: #58cc02; --green-d: #58a700; --green-l: #d7ffb8;
+    --blue: #1cb0f6; --blue-d: #1899d6; --blue-l: #ddf4ff;
+    --red: #ff4b4b; --red-d: #ea2b2b; --red-l: #ffdfe0;
+    --navy: #0072ce; --navy-d: #005aa3;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; min-width: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    position: fixed; inset: 0; background: var(--bg); color: var(--ink);
+    font-family: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif; font-weight: 700;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; }
+  a { color: inherit; }
+  .screen {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+    padding: calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .screen.on { display: flex; }
+  .wrap { width: 100%; max-width: 620px; }
+
+  .big-btn {
+    display: block; width: 100%; padding: 15px 16px; border-radius: 16px; margin-top: 12px;
+    font-size: 1.05rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase;
+    background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d);
+  }
+  .big-btn:active { transform: translateY(4px); box-shadow: none; }
+  .big-btn.blue { background: var(--navy); box-shadow: 0 4px 0 var(--navy-d); }
+  .big-btn.alt { background: #fff; color: var(--navy); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); }
+  .big-btn.alt:active { box-shadow: none; }
+  .big-btn[disabled] { opacity: .5; }
+
+  /* ---------- Home ---------- */
+  #home { overflow-y: auto; -webkit-overflow-scrolling: touch; justify-content: center; }
+  .logo { text-align: center; margin: 4px 0 8px; }
+  .logo .train { font-size: 4.2rem; line-height: 1; display: inline-block; animation: chug 2.4s ease-in-out infinite; }
+  @keyframes chug { 0%,100% { transform: translateX(-6px); } 50% { transform: translateX(6px); } }
+  .logo h1 { margin: 6px 0 0; font-size: 2.4rem; font-weight: 900; color: var(--navy); letter-spacing: -0.01em; line-height: 1.05; }
+  .logo p { margin: 8px 0 0; color: var(--soft); font-size: 1.05rem; }
+  .lines-strip { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 18px auto 6px; max-width: 320px; }
+  .lines-strip i { flex: 1; }
+  .card { border: 2px solid var(--line); border-radius: 18px; padding: 16px; margin-top: 18px; }
+  .card h2 { margin: 0 0 4px; font-size: 1.15rem; font-weight: 900; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card h2 span { font-size: .9rem; color: var(--soft); font-weight: 700; }
+  .card p { margin: 4px 0 0; color: var(--soft); }
+  .stats { display: flex; gap: 10px; margin-top: 14px; }
+  .stat { flex: 1; text-align: center; background: #f7f7f7; border-radius: 14px; padding: 10px 4px; }
+  .stat b { display: block; font-size: 1.5rem; font-weight: 900; color: var(--navy); }
+  .stat span { font-size: .8rem; color: var(--soft); }
+  .done-grid { font-size: 1.3rem; letter-spacing: 2px; margin-top: 8px; }
+
+  /* ---------- Game ---------- */
+  #game { gap: 10px; }
+  .topbar { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 620px; }
+  .x-btn { font-size: 1.6rem; color: #afafaf; width: 36px; height: 36px; flex: none; line-height: 1; }
+  .progress { flex: 1; height: 16px; background: var(--line); border-radius: 8px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--green); border-radius: 8px; transition: width .35s ease; }
+  .score-pill { font-weight: 900; color: var(--navy); min-width: 44px; text-align: right; }
+  .photo {
+    position: relative; width: 100%; max-width: 620px; flex: 1 1 auto; min-height: 160px;
+    border-radius: 18px; overflow: hidden; background: #eef3f8;
+  }
+  .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
+  .photo img.on { opacity: 1; }
+  .photo .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--soft); flex-direction: column; gap: 8px; }
+  .photo .loading .train { font-size: 2.4rem; animation: chug 1.2s ease-in-out infinite; }
+  .photo .credit {
+    position: absolute; right: 8px; bottom: 8px; font-size: .7rem; color: #fff; background: rgba(0,0,0,.45);
+    padding: 3px 8px; border-radius: 10px; text-decoration: none; display: none;
+  }
+  .photo .zoom { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.45); color: #fff; border-radius: 12px; padding: 4px 10px; font-size: .8rem; }
+  .q { width: 100%; max-width: 620px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .q h3 { margin: 0; font-size: 1.15rem; font-weight: 900; }
+  .hint-btn { color: var(--navy); font-weight: 900; font-size: .95rem; padding: 6px 10px; border: 2px solid var(--line); border-radius: 12px; flex: none; }
+  .hint-btn[disabled] { opacity: .45; }
+  .hint { width: 100%; max-width: 620px; display: none; flex-wrap: wrap; gap: 6px; }
+  .hint.on { display: flex; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; color: #fff; font-size: .85rem; font-weight: 800; }
+  .pill.dark { color: #222; }
+  .opts { width: 100%; max-width: 620px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; }
+  .opt {
+    padding: 14px 8px; min-height: 58px; border-radius: 16px; border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line);
+    font-size: 1.05rem; font-weight: 800; background: #fff; line-height: 1.15;
+  }
+  .opt:active { transform: translateY(4px); box-shadow: none; }
+  .opt.right { background: var(--green-l); border-color: var(--green); color: var(--green-d); box-shadow: 0 4px 0 var(--green); }
+  .opt.wrong { background: var(--red-l); border-color: var(--red); color: var(--red-d); box-shadow: 0 4px 0 var(--red); }
+  .opt.dim { opacity: .45; }
+  .opts.locked .opt { pointer-events: none; }
+
+  .panel {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.9,.3,1.1);
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
+  }
+  .panel.on { transform: none; }
+  .panel.good { background: var(--green-l); color: var(--green-d); }
+  .panel.bad { background: var(--red-l); color: var(--red-d); }
+  .panel .wrap { margin: 0 auto; }
+  .panel h4 { margin: 0; font-size: 1.4rem; font-weight: 900; }
+  .panel p { margin: 4px 0 0; font-size: 1.05rem; }
+  .panel .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .panel .big-btn.bad { background: var(--red); box-shadow: 0 4px 0 var(--red-d); }
+
+  /* full-screen photo */
+  #viewer { position: fixed; inset: 0; z-index: 10; background: #000; display: none; align-items: center; justify-content: center; }
+  #viewer.on { display: flex; }
+  #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #viewer button { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 14px; color: #fff; font-size: 2rem; }
+
+  /* ---------- End ---------- */
+  #end { justify-content: center; text-align: center; overflow-y: auto; }
+  #end .big { font-size: 4rem; font-weight: 900; color: var(--navy); line-height: 1; margin-top: 8px; }
+  #end .msg { font-size: 1.3rem; font-weight: 900; margin-top: 6px; }
+  #end .grid { font-size: 1.6rem; letter-spacing: 3px; margin: 12px 0 4px; }
+  .recap { text-align: left; margin-top: 14px; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .recap div { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--line); }
+  .recap div:first-child { border-top: 0; }
+  .recap span { color: var(--soft); font-weight: 600; text-align: right; }
+
+  .toast { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translate(-50%, -150%); background: #333; color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 20; transition: transform .25s; }
+  .toast.on { transform: translate(-50%, 0); }
+
+  @media (min-height: 760px) { .opt { min-height: 64px; font-size: 1.15rem; } }
+</style>
+</head>
+<body>
+
+<!-- Home -->
+<section id="home" class="screen on">
+  <div class="wrap">
+    <div class="logo">
+      <div class="train">🚆</div>
+      <h1>Station Guesser</h1>
+      <p>Which Melbourne station is this?</p>
+    </div>
+    <div class="lines-strip" id="strip"></div>
+    <div class="card" id="todayCard"></div>
+    <button class="big-btn alt" id="practiceBtn">Practice round</button>
+    <div class="stats" id="stats"></div>
+  </div>
+</section>
+
+<!-- Game -->
+<section id="game" class="screen">
+  <div class="topbar">
+    <button class="x-btn" id="quitBtn" aria-label="Quit">✕</button>
+    <div class="progress"><i id="prog"></i></div>
+    <div class="score-pill" id="scorePill">0</div>
+  </div>
+  <div class="photo" id="photo">
+    <div class="loading" id="loading"><span class="train">🚆</span><span>Loading photo…</span></div>
+    <img id="img" alt="Mystery station">
+    <button class="zoom" id="zoomBtn">⤢ Zoom</button>
+    <a class="credit" id="credit" target="_blank" rel="noopener">Photo: Wikimedia Commons</a>
+  </div>
+  <div class="q">
+    <h3 id="qtext">Which station is this?</h3>
+    <button class="hint-btn" id="hintBtn">💡 Line hint</button>
+  </div>
+  <div class="hint" id="hint"></div>
+  <div class="opts" id="opts"></div>
+</section>
+
+<div class="panel" id="panel">
+  <div class="wrap">
+    <h4 id="pTitle"></h4>
+    <p id="pText"></p>
+    <div class="pills" id="pPills"></div>
+    <button class="big-btn" id="nextBtn">Next</button>
+  </div>
+</div>
+
+<div id="viewer"><img id="viewImg" alt=""><button id="viewClose" aria-label="Close">✕</button></div>
+
+<!-- End -->
+<section id="end" class="screen">
+  <div class="wrap">
+    <div style="font-size:3rem">🏁</div>
+    <div class="big" id="endScore"></div>
+    <div class="msg" id="endMsg"></div>
+    <div class="grid" id="endGrid"></div>
+    <button class="big-btn blue" id="shareBtn">Share score</button>
+    <button class="big-btn alt" id="homeBtn">Home</button>
+    <div class="recap" id="recap"></div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- Lines (Metro Trains Melbourne / PTV colours) ----------
+const LINES = {
+  'Alamein':      { c: '#152C6B' }, 'Belgrave':   { c: '#152C6B' }, 'Glen Waverley': { c: '#152C6B' }, 'Lilydale': { c: '#152C6B' },
+  'Hurstbridge':  { c: '#BE1014' }, 'Mernda':     { c: '#BE1014' },
+  'Cranbourne':   { c: '#279FD5' }, 'Pakenham':   { c: '#279FD5' }, 'Sunbury': { c: '#279FD5' },
+  'Craigieburn':  { c: '#FFBE00', dark: 1 }, 'Upfield': { c: '#FFBE00', dark: 1 },
+  'Frankston':    { c: '#028430' }, 'Werribee':   { c: '#028430' }, 'Williamstown': { c: '#028430' }, 'Stony Point': { c: '#028430' },
+  'Sandringham':  { c: '#F178AF', dark: 1 },
+  'City Loop':    { c: '#6b6b6b' }
+};
+const BURNLEY = 'Richmond,East Richmond,Burnley';
+const RINGWOOD = BURNLEY + ',Hawthorn,Glenferrie,Auburn,Camberwell,East Camberwell,Canterbury,Chatham,Union,Box Hill,Laburnum,Blackburn,Nunawading,Mitcham,Heatherdale,Ringwood';
+const CLIFTON = 'Jolimont,West Richmond,North Richmond,Collingwood,Victoria Park,Clifton Hill';
+const DANDENONG = 'Malvern,Caulfield,Carnegie,Murrumbeena,Hughesdale,Oakleigh,Huntingdale,Clayton,Westall,Springvale,Sandown Park,Noble Park,Yarraman,Dandenong';
+const TUNNEL = 'Arden,Parkville,State Library,Town Hall,Anzac';
+const WEST = 'North Melbourne,South Kensington,Footscray,Seddon,Yarraville,Spotswood,Newport';
+const ROUTES = {
+  'City Loop': 'Flinders Street,Southern Cross,Flagstaff,Melbourne Central,Parliament',
+  'Alamein': BURNLEY + ',Hawthorn,Glenferrie,Auburn,Camberwell,Riversdale,Willison,Hartwell,Burwood,Ashburton,Alamein',
+  'Belgrave': RINGWOOD + ',Heathmont,Bayswater,Boronia,Ferntree Gully,Upper Ferntree Gully,Upwey,Tecoma,Belgrave',
+  'Lilydale': RINGWOOD + ',Ringwood East,Croydon,Mooroolbark,Lilydale',
+  'Glen Waverley': BURNLEY + ',Heyington,Kooyong,Tooronga,Gardiner,Glen Iris,Darling,East Malvern,Holmesglen,Jordanville,Mount Waverley,Syndal,Glen Waverley',
+  'Hurstbridge': CLIFTON + ',Westgarth,Dennis,Fairfield,Alphington,Darebin,Ivanhoe,Eaglemont,Heidelberg,Rosanna,Macleod,Watsonia,Greensborough,Montmorency,Eltham,Diamond Creek,Wattle Glen,Hurstbridge',
+  'Mernda': CLIFTON + ',Rushall,Merri,Northcote,Croxton,Thornbury,Bell,Preston,Regent,Reservoir,Ruthven,Keon Park,Thomastown,Lalor,Epping,South Morang,Middle Gorge,Hawkstowe,Mernda',
+  'Cranbourne': TUNNEL + ',' + DANDENONG + ',Lynbrook,Merinda Park,Cranbourne',
+  'Pakenham': TUNNEL + ',' + DANDENONG + ',Hallam,Narre Warren,Berwick,Beaconsfield,Officer,Cardinia Road,Pakenham,East Pakenham',
+  'Sunbury': TUNNEL + ',Footscray,Middle Footscray,West Footscray,Tottenham,Sunshine,Albion,Ginifer,St Albans,Keilor Plains,Watergardens,Diggers Rest,Sunbury',
+  'Frankston': 'Richmond,South Yarra,Hawksburn,Toorak,Armadale,Malvern,Caulfield,Glenhuntly,Ormond,McKinnon,Bentleigh,Patterson,Moorabbin,Highett,Southland,Cheltenham,Mentone,Parkdale,Mordialloc,Aspendale,Edithvale,Chelsea,Bonbeach,Carrum,Seaford,Kananook,Frankston',
+  'Stony Point': 'Frankston,Leawarra,Baxter,Somerville,Tyabb,Hastings,Bittern,Morradoo,Crib Point,Stony Point',
+  'Sandringham': 'Richmond,South Yarra,Prahran,Windsor,Balaclava,Ripponlea,Elsternwick,Gardenvale,North Brighton,Middle Brighton,Brighton Beach,Hampton,Sandringham',
+  'Werribee': WEST + ',Seaholme,Altona,Westona,Laverton,Aircraft,Williams Landing,Hoppers Crossing,Werribee',
+  'Williamstown': WEST + ',North Williamstown,Williamstown Beach,Williamstown',
+  'Craigieburn': 'North Melbourne,Kensington,Newmarket,Ascot Vale,Moonee Ponds,Essendon,Glenbervie,Strathmore,Pascoe Vale,Oak Park,Glenroy,Jacana,Broadmeadows,Coolaroo,Roxburgh Park,Craigieburn',
+  'Upfield': 'North Melbourne,Macaulay,Flemington Bridge,Royal Park,Jewell,Brunswick,Anstey,Moreland,Coburg,Batman,Merlynston,Fawkner,Gowrie,Upfield'
+};
+// Station -> { lines: [...], idx: position along first line (for "nearby" distractors) }
+const ST = {};
+for (const [line, list] of Object.entries(ROUTES)) {
+  list.split(',').forEach((n, i) => {
+    const s = ST[n] || (ST[n] = { name: n, lines: [], pos: {} });
+    if (!s.lines.includes(line)) s.lines.push(line);
+    s.pos[line] = i;
+  });
+}
+const NAMES = Object.keys(ST).sort();
+
+// Curated photos: station -> Wikimedia Commons file name. Stations listed here use this photo
+// instead of their Wikipedia lead photo. A value of null hides the station (no good photo).
+const PHOTOS = {};
+
+// ---------- Helpers ----------
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('sg.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('sg.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffle(arr, r) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function melDate(d = new Date()) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
+const EPOCH = Date.UTC(2026, 11, 20);
+function dayNo(key) { return Math.round((Date.parse(key + 'T00:00:00Z') - EPOCH) / 864e5) + 1; }
+function pill(line) { const L = LINES[line]; return `<span class="pill${L.dark ? ' dark' : ''}" style="background:${L.c}">${line}</span>`; }
+const ROUND = 10;
+
+// ---------- Photo lookup (Wikipedia lead image, cached) ----------
+const photoCache = store.get('photos', {});
+const API = 'https://en.wikipedia.org/w/api.php';
+const COMMONS = 'https://commons.wikimedia.org/w/api.php';
+function candidates(n) { return [n + ' railway station, Melbourne', n + ' railway station']; }
+async function lookupBatch(names) {
+  names = names.filter(n => !(n in photoCache));
+  if (!names.length) return;
+  const curated = names.filter(n => PHOTOS[n] !== undefined);
+  const wiki = names.filter(n => PHOTOS[n] === undefined);
+  if (curated.length) {
+    const files = curated.filter(n => PHOTOS[n]).map(n => 'File:' + PHOTOS[n]);
+    curated.filter(n => !PHOTOS[n]).forEach(n => photoCache[n] = null);
+    if (files.length) {
+      const u = `${COMMONS}?action=query&format=json&origin=*&prop=imageinfo&iiprop=url&iiurlwidth=1200&titles=${encodeURIComponent(files.join('|'))}`;
+      const j = await (await fetch(u)).json();
+      const byTitle = {};
+      Object.values(j.query.pages).forEach(p => { if (p.imageinfo) byTitle[p.title.replace(/_/g, ' ')] = p.imageinfo[0]; });
+      const norm = {}; (j.query.normalized || []).forEach(x => norm[x.from] = x.to);
+      curated.filter(n => PHOTOS[n]).forEach(n => {
+        const t = 'File:' + PHOTOS[n], info = byTitle[norm[t] || t];
+        photoCache[n] = info ? { src: info.thumburl || info.url, file: (norm[t] || t).slice(5) } : null;
+      });
+    }
+  }
+  for (let i = 0; i < wiki.length; i += 20) {
+    const chunk = wiki.slice(i, i + 20);
+    const titles = chunk.flatMap(candidates);
+    const u = `${API}?action=query&format=json&origin=*&redirects=1&prop=pageimages|extracts&piprop=thumbnail|name&pithumbsize=1200&exintro=1&explaintext=1&exsentences=2&exlimit=max&titles=${encodeURIComponent(titles.join('|'))}`;
+    const j = await (await fetch(u)).json();
+    const redir = {}; (j.query.redirects || []).forEach(r => redir[r.from] = r.to);
+    const norm = {}; (j.query.normalized || []).forEach(x => norm[x.from] = x.to);
+    const pages = {}; Object.values(j.query.pages || {}).forEach(p => pages[p.title] = p);
+    for (const n of chunk) {
+      let found = null;
+      for (const t0 of candidates(n)) {
+        const t1 = norm[t0] || t0, t = redir[t1] || t1, p = pages[t];
+        if (p && p.thumbnail && /Melbourne|Victoria/.test(p.extract || '') && !/\.svg$/i.test(p.pageimage || '')) {
+          found = { src: p.thumbnail.source, file: p.pageimage }; break;
+        }
+      }
+      photoCache[n] = found;
+    }
+  }
+  store.set('photos', photoCache);
+}
+
+// ---------- Round building ----------
+function distractors(answer, r) {
+  const s = ST[answer], pool = new Set();
+  // two stations from the same line(s), near-ish, then one from anywhere
+  const near = [];
+  s.lines.forEach(l => { const list = ROUTES[l].split(','); const i = list.indexOf(answer); list.forEach((n, k) => { if (n !== answer && Math.abs(k - i) <= 6) near.push(n); }); });
+  shuffle([...new Set(near)], r).slice(0, 2).forEach(n => pool.add(n));
+  for (const n of shuffle(NAMES, r)) { if (pool.size >= 3) break; if (n !== answer) pool.add(n); }
+  return [...pool];
+}
+async function buildRound(seed) {
+  const r = rng(seed);
+  const order = shuffle(NAMES, r);
+  const picked = [];
+  let i = 0;
+  while (picked.length < ROUND && i < order.length) {
+    const batch = order.slice(i, i + (ROUND - picked.length) + 4); i += batch.length;
+    await lookupBatch(batch);
+    for (const n of batch) if (photoCache[n] && picked.length < ROUND) picked.push(n);
+  }
+  return picked.map(n => ({ answer: n, options: shuffle([n, ...distractors(n, r)], r) }));
+}
+
+// ---------- Game ----------
+let G = null;
+async function start(daily) {
+  const key = melDate();
+  const seed = daily ? dayNo(key) * 7919 + 17 : (Math.random() * 1e9) | 0;
+  show('game');
+  $('opts').innerHTML = ''; $('img').classList.remove('on'); $('loading').style.display = 'flex'; $('credit').style.display = 'none';
+  $('prog').style.width = '0'; $('scorePill').textContent = '0';
+  try {
+    const qs = await buildRound(seed);
+    if (qs.length < ROUND) throw new Error('not enough photos');
+    G = { daily, key, qs, i: 0, score: 0, results: [] };
+    qs.slice(0, 3).forEach(q => preload(q.answer));
+    ask();
+  } catch (e) {
+    console.error(e);
+    show('home'); toast('Couldn’t load photos. Check your connection and try again.');
+  }
+}
+function preload(n) { const p = photoCache[n]; if (p) { const im = new Image(); im.src = p.src; } }
+function ask() {
+  const q = G.qs[G.i], p = photoCache[q.answer];
+  G.hinted = false;
+  $('prog').style.width = (G.i / ROUND * 100) + '%';
+  $('qtext').textContent = `Station ${G.i + 1} of ${ROUND}`;
+  $('hint').classList.remove('on'); $('hint').innerHTML = ''; $('hintBtn').disabled = false;
+  const img = $('img');
+  img.classList.remove('on'); $('loading').style.display = 'flex'; $('credit').style.display = 'none';
+  img.onload = () => { img.classList.add('on'); $('loading').style.display = 'none'; };
+  img.onerror = () => { $('loading').innerHTML = '<span>Photo didn’t load 😕</span>'; };
+  img.src = p.src;
+  $('credit').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.file);
+  const o = $('opts'); o.classList.remove('locked');
+  o.innerHTML = q.options.map(n => `<button class="opt">${n}</button>`).join('');
+  [...o.children].forEach(b => b.onclick = () => answer(b));
+  if (G.qs[G.i + 1]) preload(G.qs[G.i + 1].answer);
+  if (G.qs[G.i + 2]) preload(G.qs[G.i + 2].answer);
+}
+function answer(btn) {
+  const q = G.qs[G.i], ok = btn.textContent === q.answer;
+  $('opts').classList.add('locked');
+  [...$('opts').children].forEach(b => {
+    if (b.textContent === q.answer) b.classList.add('right');
+    else if (b === btn) b.classList.add('wrong');
+    else b.classList.add('dim');
+  });
+  if (ok) G.score++;
+  G.results.push({ n: q.answer, ok, guess: btn.textContent, hint: G.hinted });
+  $('scorePill').textContent = G.score;
+  $('credit').style.display = 'block';
+  const s = ST[q.answer];
+  const panel = $('panel');
+  panel.className = 'panel on ' + (ok ? 'good' : 'bad');
+  $('pTitle').textContent = ok ? ['Spot on!', 'Correct!', 'You know your stations!', 'Nice one!'][Math.floor(Math.random() * 4)] : 'Not quite';
+  $('pText').textContent = `${q.answer} station` + (ok ? '' : ` (you picked ${btn.textContent})`);
+  $('pPills').innerHTML = s.lines.map(pill).join('');
+  $('nextBtn').className = 'big-btn' + (ok ? '' : ' bad');
+  $('nextBtn').textContent = G.i + 1 < ROUND ? 'Next' : 'See score';
+}
+function next() {
+  $('panel').className = 'panel';
+  G.i++;
+  if (G.i < ROUND) ask(); else finish();
+}
+function grid(results) { return results.map(r => r.ok ? '🟩' : '🟥').join(''); }
+function finish() {
+  $('prog').style.width = '100%';
+  const sc = G.score;
+  if (G.daily) {
+    const hist = store.get('daily', {});
+    if (!hist[G.key]) { hist[G.key] = { s: sc, g: grid(G.results) }; store.set('daily', hist); }
+  }
+  const best = store.get('best', 0); if (sc > best) store.set('best', sc);
+  store.set('played', store.get('played', 0) + 1);
+  $('endScore').textContent = `${sc}/${ROUND}`;
+  $('endMsg').textContent = sc === 10 ? 'Perfect! Station master! 🎩' : sc >= 8 ? 'Brilliant! 🌟' : sc >= 6 ? 'Great work! 👏' : sc >= 4 ? 'Not bad! 🚆' : 'Keep exploring the network! 🗺️';
+  $('endGrid').textContent = grid(G.results);
+  $('shareBtn').style.display = G.daily ? 'block' : 'none';
+  $('recap').innerHTML = G.results.map(r => `<div><b>${r.ok ? '✅' : '❌'} ${r.n}</b><span>${r.ok ? '' : r.guess}</span></div>`).join('');
+  show('end');
+}
+async function share() {
+  const h = store.get('daily', {})[G.key];
+  const text = `🚆 Station Guesser #${dayNo(G.key)}  ${h.s}/${ROUND}\n${h.g}\nhttps://abcoathup.github.io/station-guesser/`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('Copied! Paste it to share your score'); } catch (e) { toast('Couldn’t copy'); }
+}
+function showHint() {
+  G.hinted = true; $('hintBtn').disabled = true;
+  $('hint').innerHTML = ST[G.qs[G.i].answer].lines.map(pill).join(''); $('hint').classList.add('on');
+}
+
+// ---------- Home ----------
+function home() {
+  const key = melDate(), n = dayNo(key), h = store.get('daily', {})[key];
+  const date = new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'long', day: 'numeric', month: 'short' });
+  $('todayCard').innerHTML = h
+    ? `<h2>Today · #${n} <span>${date}</span></h2><p>You got <b style="color:var(--navy)">${h.s}/${ROUND}</b>. New stations tomorrow!</p><div class="done-grid">${h.g}</div><button class="big-btn blue" id="shareToday">Share score</button>`
+    : `<h2>Today · #${n} <span>${date}</span></h2><p>Ten stations. Same photos for everyone today.</p><button class="big-btn" id="dailyBtn">Play today’s 10</button>`;
+  if (h) $('shareToday').onclick = () => { G = { key }; share(); };
+  else $('dailyBtn').onclick = () => start(true);
+  const hist = Object.entries(store.get('daily', {}));
+  const avg = hist.length ? (hist.reduce((a, [, v]) => a + v.s, 0) / hist.length).toFixed(1) : '–';
+  $('stats').innerHTML = `<div class="stat"><b>${hist.length}</b><span>Days played</span></div><div class="stat"><b>${avg}</b><span>Daily average</span></div><div class="stat"><b>${store.get('best', 0)}</b><span>Best score</span></div>`;
+  show('home');
+}
+$('strip').innerHTML = ['#152C6B', '#BE1014', '#279FD5', '#FFBE00', '#028430', '#F178AF'].map(c => `<i style="background:${c}"></i>`).join('');
+$('practiceBtn').onclick = () => start(false);
+$('nextBtn').onclick = next;
+$('hintBtn').onclick = showHint;
+$('quitBtn').onclick = () => { $('panel').className = 'panel'; home(); };
+$('homeBtn').onclick = home;
+$('shareBtn').onclick = share;
+$('zoomBtn').onclick = () => { $('viewImg').src = $('img').src; $('viewer').classList.add('on'); };
+$('viewClose').onclick = $('viewer').onclick = () => $('viewer').classList.remove('on');
+home();
+</script>
+</body>
+</html>
