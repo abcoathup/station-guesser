@@ -14,6 +14,11 @@
 <meta property="og:title" content="Station Guesser">
 <meta property="og:description" content="Can you name the Melbourne train station from the photo? Ten new stations every day.">
 <meta property="og:url" content="https://abcoathup.github.io/station-guesser/">
+<meta property="og:image" content="https://abcoathup.github.io/station-guesser/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚆</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -141,8 +146,8 @@
   .recap div:first-child { border-top: 0; }
   .recap span { color: var(--soft); font-weight: 600; text-align: right; }
 
-  .toast { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translate(-50%, -150%); background: #333; color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 20; transition: transform .25s; }
-  .toast.on { transform: translate(-50%, 0); }
+  .toast { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translate(-50%, -20px); opacity: 0; visibility: hidden; pointer-events: none; background: #333; color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 20; transition: transform .25s, opacity .25s, visibility .25s; }
+  .toast.on { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
 
   @media (min-height: 760px) { .opt { min-height: 64px; font-size: 1.15rem; } }
 </style>
