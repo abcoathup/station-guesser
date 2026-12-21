@@ -146,6 +146,24 @@
   .recap div:first-child { border-top: 0; }
   .recap span { color: var(--soft); font-weight: 600; text-align: right; }
 
+
+  /* mode switch */
+  .seg { display: flex; background: #f1f1f1; border-radius: 16px; padding: 4px; margin-top: 18px; }
+  .seg button { flex: 1; padding: 11px 6px; border-radius: 12px; font-weight: 900; font-size: 1rem; color: var(--soft); }
+  .seg button.on { background: #fff; color: var(--navy); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .seg + .card { margin-top: 12px; }
+
+  /* map mode */
+  .mapwrap, #guessBtn { display: none; }
+  #game.map .opts { display: none; }
+  #game.map .mapwrap { display: block; position: relative; width: 100%; max-width: 620px; flex: 1 1 0; min-height: 180px; border-radius: 18px; overflow: hidden; border: 2px solid var(--line); }
+  #game.map .photo { flex: 1 1 0; }
+  #game.map #guessBtn { display: block; width: 100%; max-width: 620px; margin-top: 0; flex: none; }
+  #game.map .q h3 { font-size: 1.05rem; }
+  #map { position: absolute; inset: 0; background: #e8eef3; }
+  .pin { width: 26px; height: 26px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .leaflet-container { font-family: inherit; }
+  #game.unlimited .progress i { background: transparent; }
   .toast { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); transform: translate(-50%, -20px); opacity: 0; visibility: hidden; pointer-events: none; background: #333; color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 20; transition: transform .25s, opacity .25s, visibility .25s; }
   .toast.on { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
 
@@ -163,8 +181,9 @@
       <p>Which Melbourne station is this?</p>
     </div>
     <div class="lines-strip" id="strip"></div>
+    <div class="seg" id="seg"><button data-m="choice">🔤 Choices</button><button data-m="map">🗺️ Map</button></div>
     <div class="card" id="todayCard"></div>
-    <button class="big-btn alt" id="practiceBtn">Practice round</button>
+    <button class="big-btn alt" id="unlimitedBtn">♾️ Unlimited round</button>
     <div class="stats" id="stats"></div>
   </div>
 </section>
@@ -188,6 +207,8 @@
   </div>
   <div class="hint" id="hint"></div>
   <div class="opts" id="opts"></div>
+  <div class="mapwrap"><div id="map"></div></div>
+  <button class="big-btn" id="guessBtn" disabled>Tap the map to drop a pin</button>
 </section>
 
 <div class="panel" id="panel">
@@ -209,6 +230,7 @@
     <div class="msg" id="endMsg"></div>
     <div class="grid" id="endGrid"></div>
     <button class="big-btn blue" id="shareBtn">Share score</button>
+    <button class="big-btn" id="againBtn">Play again</button>
     <button class="big-btn alt" id="homeBtn">Home</button>
     <div class="recap" id="recap"></div>
   </div>
@@ -267,6 +289,10 @@ const NAMES = Object.keys(ST).sort();
 // instead of their Wikipedia lead photo. A value of null hides the station (no good photo).
 const PHOTOS = {};
 
+// Station locations (from Wikipedia), for map mode
+const COORDS = {"Aircraft":[-37.8666,144.7609],"Alamein":[-37.8683,145.0797],"Albion":[-37.7772,144.8244],"Alphington":[-37.7784,145.0313],"Altona":[-37.8672,144.8301],"Anstey":[-37.76107,144.96061],"Anzac":[-37.8331,144.9722],"Arden":[-37.80193,144.94031],"Armadale":[-37.8563,145.0193],"Ascot Vale":[-37.77528,144.92194],"Ashburton":[-37.8619,145.0813],"Aspendale":[-38.0273,145.102],"Auburn":[-37.8225,145.046],"Balaclava":[-37.8695,144.9934],"Batman":[-37.7335,144.9628],"Baxter":[-38.1941,145.1605],"Bayswater":[-37.8417,145.2681],"Beaconsfield":[-38.0509,145.366],"Belgrave":[-37.90908,145.35526],"Bell":[-37.7456,145.0003],"Bentleigh":[-37.9175,145.0369],"Berwick":[-38.0397,145.345],"Bittern":[-38.3371,145.178],"Blackburn":[-37.8201,145.15],"Bonbeach":[-38.0627,145.1197],"Boronia":[-37.86044,145.28434],"Box Hill":[-37.8192,145.1214],"Brighton Beach":[-37.92639,144.98917],"Broadmeadows":[-37.6829,144.9197],"Brunswick":[-37.7677,144.9597],"Burnley":[-37.82743,145.00657],"Burwood":[-37.8516,145.0805],"Camberwell":[-37.8265,145.0587],"Canterbury":[-37.8245,145.0815],"Cardinia Road":[-38.07111,145.4375],"Carnegie":[-37.8863,145.0585],"Carrum":[-38.0751,145.1223],"Caulfield":[-37.8773,145.0423],"Chatham":[-37.8242,145.0887],"Chelsea":[-38.052,145.1159],"Cheltenham":[-37.967,145.0547],"Clayton":[-37.9245,145.1201],"Clifton Hill":[-37.7887,144.9954],"Coburg":[-37.7423,144.9634],"Collingwood":[-37.8044,144.9936],"Coolaroo":[-37.66,144.926],"Craigieburn":[-37.60284,144.94293],"Cranbourne":[-38.1,145.2811],"Crib Point":[-38.366,145.2041],"Croxton":[-37.7642,144.9968],"Croydon":[-37.7954,145.2805],"Dandenong":[-37.99,145.2098],"Darebin":[-37.775,145.0385],"Darling":[-37.86894,145.06288],"Dennis":[-37.7793,145.0083],"Diamond Creek":[-37.6733,145.1585],"Diggers Rest":[-37.627,144.72],"Eaglemont":[-37.7638,145.0538],"East Camberwell":[-37.8257,145.0683],"East Malvern":[-37.87694,145.06933],"East Pakenham":[-38.08463,145.50818],"East Richmond":[-37.82636,144.99636],"Edithvale":[-38.038,145.1085],"Elsternwick":[-37.8848,145.0009],"Eltham":[-37.7138,145.1477],"Epping":[-37.6521,145.0308],"Essendon":[-37.756,144.9161],"Fairfield":[-37.7792,145.0169],"Fawkner":[-37.7147,144.9606],"Ferntree Gully":[-37.88156,145.29516],"Flagstaff":[-37.81194,144.95611],"Flemington Bridge":[-37.7882,144.9394],"Flinders Street":[-37.81808,144.96681],"Footscray":[-37.8016,144.9024],"Frankston":[-38.143,145.126],"Gardenvale":[-37.8967,145.0041],"Gardiner":[-37.85329,145.05163],"Ginifer":[-37.758,144.81],"Glen Huntly":[-37.8899,145.0421],"Glen Iris":[-37.85924,145.05816],"Glen Waverley":[-37.87954,145.16259],"Glenbervie":[-37.7472,144.92092],"Glenferrie":[-37.8216,145.0367],"Glenroy":[-37.7046,144.9173],"Gowrie":[-37.7007,144.9588],"Greensborough":[-37.704,145.1081],"Hallam":[-38.0179,145.2702],"Hampton":[-37.9382,145.0014],"Hartwell":[-37.8441,145.0756],"Hastings":[-38.3056,145.186],"Hawksburn":[-37.8448,145.0023],"Hawkstowe":[-37.6218,145.0975],"Hawthorn":[-37.8219,145.0229],"Heatherdale":[-37.81885,145.21349],"Heathmont":[-37.82833,145.24451],"Heidelberg":[-37.7571,145.0607],"Heyington":[-37.83472,145.02266],"Highett":[-37.9485,145.0418],"Holmesglen":[-37.87419,145.09141],"Hoppers Crossing":[-37.8833,144.7011],"Hughesdale":[-37.8943,145.0764],"Huntingdale":[-37.911,145.1024],"Hurstbridge":[-37.6393,145.1921],"Ivanhoe":[-37.7689,145.0455],"Jacana":[-37.6951,144.9158],"Jewell":[-37.775,144.9587],"Jolimont":[-37.81638,144.9829],"Jordanville":[-37.87358,145.11199],"Kananook":[-38.1218,145.1353],"Keilor Plains":[-37.7294,144.7938],"Kensington":[-37.7939,144.9307],"Keon Park":[-37.6946,145.0118],"Kooyong":[-37.8399,145.03337],"Laburnum":[-37.8208,145.1407],"Lalor":[-37.6659,145.0173],"Laverton":[-37.8638,144.7722],"Leawarra":[-38.152,145.1394],"Lilydale":[-37.75557,145.34756],"Lynbrook":[-38.05778,145.24944],"Macaulay":[-37.7946,144.9362],"Macleod":[-37.726,145.0693],"Malvern":[-37.8664,145.029],"McKinnon":[-37.9104,145.0382],"Melbourne Central":[-37.81,144.96278],"Mentone":[-37.982,145.0652],"Merinda Park":[-38.08,145.2641],"Merlynston":[-37.7209,144.9613],"Mernda":[-37.59944,145.10139],"Merri":[-37.7778,144.9931],"Middle Brighton":[-37.915,144.9963],"Middle Footscray":[-37.8025,144.8915],"Middle Gorge":[-37.6443,145.0919],"Mitcham":[-37.818,145.1928],"Montmorency":[-37.7153,145.1214],"Moonee Ponds":[-37.7659,144.9194],"Moorabbin":[-37.9343,145.0367],"Mooroolbark":[-37.7847,145.3125],"Mordialloc":[-38.0066,145.0875],"Moreland":[-37.7545,144.9619],"Morradoo":[-38.3538,145.1893],"Mount Waverley":[-37.87528,145.12836],"Murrumbeena":[-37.8903,145.0673],"Narre Warren":[-38.0277,145.3039],"Newmarket":[-37.7873,144.929],"Newport":[-37.8424,144.8833],"Noble Park":[-37.9676,145.1773],"North Brighton":[-37.9046,145.0026],"North Melbourne":[-37.8063,144.9411],"North Richmond":[-37.8104,144.9925],"North Williamstown":[-37.8573,144.889],"Northcote":[-37.7697,144.9948],"Nunawading":[-37.8204,145.1771],"Oak Park":[-37.7179,144.9216],"Oakleigh":[-37.9005,145.0883],"Officer":[-38.0662,145.411],"Ormond":[-37.9032,145.0395],"Pakenham":[-38.0803,145.4859],"Parkdale":[-37.9931,145.0762],"Parkville":[-37.799,144.958],"Parliament":[-37.81139,144.97306],"Pascoe Vale":[-37.7302,144.9284],"Patterson":[-37.9248,145.0354],"Prahran":[-37.8495,144.9899],"Preston":[-37.7387,145.0006],"Regent":[-37.7284,145.0029],"Reservoir":[-37.7168,145.0071],"Richmond":[-37.82361,144.98889],"Ringwood":[-37.81595,145.22887],"Ringwood East":[-37.812,145.2502],"Ripponlea":[-37.8759,144.9951],"Riversdale":[-37.8315,145.0697],"Rosanna":[-37.7429,145.0662],"Roxburgh Park":[-37.6382,144.9353],"Royal Park":[-37.7813,144.9517],"Rushall":[-37.7832,144.992],"Ruthven":[-37.7079,145.0094],"Sandown Park":[-37.9568,145.1632],"Sandringham":[-37.9503,145.0044],"Seaford":[-38.104,145.1281],"Seaholme":[-37.8679,144.8411],"Seddon":[-37.809,144.8956],"Somerville":[-38.2253,145.1762],"South Kensington":[-37.7997,144.9258],"South Morang":[-37.64917,145.0675],"South Yarra":[-37.8389,144.9922],"Southern Cross":[-37.8184,144.9524],"Southland":[-37.9589,145.0492],"Spotswood":[-37.8306,144.8858],"Springvale":[-37.9494,145.1531],"St Albans":[-37.7445,144.7997],"State Library":[-37.8098,144.964],"Stony Point":[-38.3741,145.2216],"Strathmore":[-37.7436,144.9274],"Sunbury":[-37.5792,144.7279],"Sunshine":[-37.7881,144.8325],"Syndal":[-37.87625,145.14936],"Tecoma":[-37.90808,145.34301],"Thomastown":[-37.6803,145.0142],"Thornbury":[-37.7552,144.9983],"Toorak":[-37.851,145.014],"Tooronga":[-37.84939,145.0417],"Tottenham":[-37.7993,144.8632],"Town Hall":[-37.8155,144.9668],"Tyabb":[-38.2597,145.1862],"Union":[-37.818,145.099],"Upfield":[-37.666,144.9468],"Upper Ferntree Gully":[-37.89265,145.30751],"Upwey":[-37.90364,145.33125],"Victoria Park":[-37.7991,144.9945],"Watergardens":[-37.7008,144.7738],"Watsonia":[-37.711,145.0838],"Wattle Glen":[-37.664,145.1816],"Werribee":[-37.8994,144.6611],"West Footscray":[-37.8018,144.8853],"West Richmond":[-37.815,144.9914],"Westall":[-37.9382,145.1383],"Westgarth":[-37.7807,144.9993],"Westona":[-37.8651,144.8135],"Williams Landing":[-37.87028,144.74694],"Williamstown":[-37.8677,144.9054],"Williamstown Beach":[-37.8641,144.8944],"Willison":[-37.8357,145.0703],"Windsor":[-37.85604,144.99202],"Yarraman":[-37.978,145.1915],"Yarraville":[-37.8163,144.8898]};
+
+
 // ---------- Helpers ----------
 const $ = id => document.getElementById(id);
 const store = {
@@ -281,7 +307,7 @@ function melDate(d = new Date()) { return new Intl.DateTimeFormat('en-CA', { tim
 const EPOCH = Date.UTC(2026, 11, 20);
 function dayNo(key) { return Math.round((Date.parse(key + 'T00:00:00Z') - EPOCH) / 864e5) + 1; }
 function pill(line) { const L = LINES[line]; return `<span class="pill${L.dark ? ' dark' : ''}" style="background:${L.c}">${line}</span>`; }
-const ROUND = 10;
+const ROUND = 10, MAP_ROUND = 5;
 
 // ---------- Photo lookup (Wikipedia lead image, cached) ----------
 const photoCache = store.get('photos', {});
@@ -342,132 +368,244 @@ function distractors(answer, r) {
   for (const n of shuffle(NAMES, r)) { if (pool.size >= 3) break; if (n !== answer) pool.add(n); }
   return [...pool];
 }
-async function buildRound(seed) {
-  const r = rng(seed);
-  const order = shuffle(NAMES, r);
-  const picked = [];
-  let i = 0;
-  while (picked.length < ROUND && i < order.length) {
-    const batch = order.slice(i, i + (ROUND - picked.length) + 4); i += batch.length;
+// Next station with a photo, walking G.order. Looks photos up a few at a time.
+async function nextQuestion(g = G) {
+  while (g.pos < g.order.length) {
+    const batch = g.order.slice(g.pos, g.pos + 8);
     await lookupBatch(batch);
-    for (const n of batch) if (photoCache[n] && picked.length < ROUND) picked.push(n);
+    while (g.pos < g.order.length && g.order.slice(g.pos, g.pos + 8).every(n => n in photoCache)) {
+      const n = g.order[g.pos++];
+      if (photoCache[n] && COORDS[n]) return { answer: n, options: shuffle([n, ...distractors(n, g.r)], g.r) };
+    }
   }
-  return picked.map(n => ({ answer: n, options: shuffle([n, ...distractors(n, r)], r) }));
+  // Unlimited: went through every station, start a fresh lap
+  if (g.unlimited) { g.order = shuffle(NAMES, g.r); g.pos = 0; return nextQuestion(g); }
+  return null;
+}
+
+// ---------- Distance & points (map mode) ----------
+function km(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180, dl = r(b[0] - a[0]), dn = r(b[1] - a[1]);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function points(d) { return d < 0.3 ? 5000 : Math.round(5000 * Math.exp(-d / 10)); }
+function fmtKm(d) { return d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(d < 10 ? 1 : 0) + ' km'; }
+const fmt = n => n.toLocaleString('en-AU');
+function square(r) { if (r.ok !== undefined) return r.ok ? '🟩' : '🟥'; return r.d < 1 ? '🟩' : r.d < 3 ? '🟨' : r.d < 8 ? '🟧' : '🟥'; }
+
+// ---------- Map (Leaflet, loaded on first use) ----------
+let map = null, guessMarker = null, layers = [];
+const MEL = [-37.83, 145.03];
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+  });
+}
+function pin(colour) {
+  return L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="pin" style="background:${colour}"></div>` });
+}
+async function setupMap() {
+  await loadLeaflet();
+  if (!map) {
+    map = L.map('map', { zoomControl: false, attributionControl: true, maxBounds: [[-38.9, 143.9], [-37.0, 146.2]], minZoom: 9 }).setView(MEL, 10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 18, subdomains: 'abcd', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>'
+    }).addTo(map);
+    map.on('click', e => {
+      if (!G || G.mode !== 'map' || G.answered) return;
+      if (guessMarker) guessMarker.setLatLng(e.latlng); else guessMarker = L.marker(e.latlng, { icon: pin('#ff4b4b') }).addTo(map);
+      $('guessBtn').disabled = false; $('guessBtn').textContent = 'Guess';
+    });
+  }
+}
+function resetMap() {
+  if (!map) return;
+  layers.forEach(l => map.removeLayer(l)); layers = [];
+  if (guessMarker) { map.removeLayer(guessMarker); guessMarker = null; }
+  map.invalidateSize(); map.setView(MEL, 10);
 }
 
 // ---------- Game ----------
 let G = null;
+const mode = () => store.get('mode', 'choice');
+const roundLen = m => m === 'map' ? MAP_ROUND : ROUND;
 async function start(daily) {
-  const key = melDate();
-  const seed = daily ? dayNo(key) * 7919 + 17 : (Math.random() * 1e9) | 0;
+  const key = melDate(), m = mode();
+  const seed = daily ? dayNo(key) * 7919 + (m === 'map' ? 101 : 17) : (Math.random() * 1e9) | 0;
+  const r = rng(seed);
+  G = { mode: m, daily, unlimited: !daily, key, r, order: shuffle(NAMES, r), pos: 0, len: daily ? roundLen(m) : Infinity, i: 0, score: 0, streak: 0, bestStreak: 0, results: [], q: null, upcoming: null };
+  $('game').classList.toggle('map', m === 'map');
+  $('game').classList.toggle('unlimited', !daily);
   show('game');
   $('opts').innerHTML = ''; $('img').classList.remove('on'); $('loading').style.display = 'flex'; $('credit').style.display = 'none';
   $('prog').style.width = '0'; $('scorePill').textContent = '0';
   try {
-    const qs = await buildRound(seed);
-    if (qs.length < ROUND) throw new Error('not enough photos');
-    G = { daily, key, qs, i: 0, score: 0, results: [] };
-    qs.slice(0, 3).forEach(q => preload(q.answer));
+    if (m === 'map') await setupMap();
+    G.q = await nextQuestion();
+    if (!G.q) throw new Error('no photos');
     ask();
   } catch (e) {
     console.error(e);
-    show('home'); toast('Couldn’t load photos. Check your connection and try again.');
+    home(); toast('Couldn’t load photos. Check your connection and try again.');
   }
 }
 function preload(n) { const p = photoCache[n]; if (p) { const im = new Image(); im.src = p.src; } }
 function ask() {
-  const q = G.qs[G.i], p = photoCache[q.answer];
-  G.hinted = false;
-  $('prog').style.width = (G.i / ROUND * 100) + '%';
-  $('qtext').textContent = `Station ${G.i + 1} of ${ROUND}`;
+  const q = G.q, p = photoCache[q.answer];
+  G.hinted = false; G.answered = false;
+  if (G.unlimited) $('prog').style.width = '0';
+  else $('prog').style.width = (G.i / G.len * 100) + '%';
+  $('qtext').textContent = G.unlimited ? `Station ${G.i + 1}` : `Station ${G.i + 1} of ${G.len}`;
   $('hint').classList.remove('on'); $('hint').innerHTML = ''; $('hintBtn').disabled = false;
   const img = $('img');
-  img.classList.remove('on'); $('loading').style.display = 'flex'; $('credit').style.display = 'none';
+  img.classList.remove('on'); $('loading').style.display = 'flex'; $('loading').innerHTML = '<span class="train">🚆</span><span>Loading photo…</span>'; $('credit').style.display = 'none';
   img.onload = () => { img.classList.add('on'); $('loading').style.display = 'none'; };
   img.onerror = () => { $('loading').innerHTML = '<span>Photo didn’t load 😕</span>'; };
   img.src = p.src;
   $('credit').href = 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.file);
-  const o = $('opts'); o.classList.remove('locked');
-  o.innerHTML = q.options.map(n => `<button class="opt">${n}</button>`).join('');
-  [...o.children].forEach(b => b.onclick = () => answer(b));
-  if (G.qs[G.i + 1]) preload(G.qs[G.i + 1].answer);
-  if (G.qs[G.i + 2]) preload(G.qs[G.i + 2].answer);
+  if (G.mode === 'map') {
+    resetMap();
+    $('guessBtn').disabled = true; $('guessBtn').className = 'big-btn'; $('guessBtn').textContent = 'Tap the map to drop a pin';
+  } else {
+    const o = $('opts'); o.classList.remove('locked');
+    o.innerHTML = q.options.map(n => `<button class="opt">${n}</button>`).join('');
+    [...o.children].forEach(b => b.onclick = () => answer(b));
+  }
+  // look up and preload the next photo while this one is played
+  G.upcoming = (G.i + 1 < G.len) ? nextQuestion().then(nq => { if (nq) preload(nq.answer); return nq; }).catch(() => null) : null;
 }
+function scoreText() { return G.mode === 'map' ? fmt(G.score) : String(G.score); }
 function answer(btn) {
-  const q = G.qs[G.i], ok = btn.textContent === q.answer;
+  const q = G.q, ok = btn.textContent === q.answer;
+  G.answered = true;
   $('opts').classList.add('locked');
   [...$('opts').children].forEach(b => {
     if (b.textContent === q.answer) b.classList.add('right');
     else if (b === btn) b.classList.add('wrong');
     else b.classList.add('dim');
   });
-  if (ok) G.score++;
+  if (ok) { G.score++; G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak); } else G.streak = 0;
   G.results.push({ n: q.answer, ok, guess: btn.textContent, hint: G.hinted });
-  $('scorePill').textContent = G.score;
+  $('scorePill').textContent = scoreText();
   $('credit').style.display = 'block';
-  const s = ST[q.answer];
   const panel = $('panel');
   panel.className = 'panel on ' + (ok ? 'good' : 'bad');
-  $('pTitle').textContent = ok ? ['Spot on!', 'Correct!', 'You know your stations!', 'Nice one!'][Math.floor(Math.random() * 4)] : 'Not quite';
+  $('pTitle').textContent = ok ? (G.unlimited && G.streak >= 3 ? `${G.streak} in a row! 🔥` : ['Spot on!', 'Correct!', 'You know your stations!', 'Nice one!'][Math.floor(Math.random() * 4)]) : 'Not quite';
   $('pText').textContent = `${q.answer} station` + (ok ? '' : ` (you picked ${btn.textContent})`);
-  $('pPills').innerHTML = s.lines.map(pill).join('');
+  $('pPills').innerHTML = ST[q.answer].lines.map(pill).join('');
   $('nextBtn').className = 'big-btn' + (ok ? '' : ' bad');
-  $('nextBtn').textContent = G.i + 1 < ROUND ? 'Next' : 'See score';
+  $('nextBtn').textContent = G.i + 1 < G.len ? 'Next' : 'See score';
 }
-function next() {
+function guess() {
+  if (G.answered) return next();
+  if (!guessMarker) return;
+  G.answered = true;
+  const q = G.q, at = COORDS[q.answer], g = guessMarker.getLatLng(), d = km([g.lat, g.lng], at), pts = points(d);
+  G.score += pts;
+  G.results.push({ n: q.answer, d, pts });
+  $('scorePill').textContent = scoreText();
+  $('credit').style.display = 'block';
+  const real = L.marker(at, { icon: pin('#58cc02') }).addTo(map);
+  const line = L.polyline([g, at], { color: '#3c3c3c', weight: 3, dashArray: '6 8' }).addTo(map);
+  layers.push(real, line);
+  map.fitBounds(L.latLngBounds([g, at]), { padding: [40, 40], maxZoom: 15 });
+  const good = d < 3;
+  $('qtext').innerHTML = `${good ? '🎯' : '📍'} ${fmtKm(d)} away · <span style="color:var(--navy)">${fmt(pts)} pts</span>`;
+  $('hint').innerHTML = `<b style="margin-right:4px">${q.answer}</b>` + ST[q.answer].lines.map(pill).join('');
+  $('hint').classList.add('on'); $('hintBtn').disabled = true;
+  $('guessBtn').className = 'big-btn' + (good ? '' : ' blue');
+  $('guessBtn').textContent = G.i + 1 < G.len ? 'Next' : 'See score';
+}
+async function next() {
   $('panel').className = 'panel';
   G.i++;
-  if (G.i < ROUND) ask(); else finish();
+  if (G.i >= G.len) return finish();
+  $('opts').innerHTML = ''; $('img').classList.remove('on'); $('loading').style.display = 'flex';
+  $('guessBtn').disabled = true;
+  const nq = await G.upcoming;
+  if (!nq) return finish();
+  G.q = nq; ask();
 }
-function grid(results) { return results.map(r => r.ok ? '🟩' : '🟥').join(''); }
+function grid(results) { return results.map(square).join(''); }
 function finish() {
-  $('prog').style.width = '100%';
-  const sc = G.score;
+  $('panel').className = 'panel';
+  const m = G.mode, n = G.results.length, sc = G.score;
+  if (!n) return home();
+  const mapMode = m === 'map';
+  const max = n * (mapMode ? 5000 : 1);
   if (G.daily) {
-    const hist = store.get('daily', {});
-    if (!hist[G.key]) { hist[G.key] = { s: sc, g: grid(G.results) }; store.set('daily', hist); }
+    const hk = mapMode ? 'dailyMap' : 'daily';
+    const hist = store.get(hk, {});
+    if (!hist[G.key]) { hist[G.key] = { s: sc, g: grid(G.results) }; store.set(hk, hist); }
+    const bk = mapMode ? 'bestMap' : 'best';
+    if (sc > store.get(bk, 0)) store.set(bk, sc);
+  } else if (mapMode) {
+    const avg = sc / n; if (n >= 5 && avg > store.get('bestUnlimitedAvg', 0)) store.set('bestUnlimitedAvg', Math.round(avg));
+  } else if (G.bestStreak > store.get('bestStreak', 0)) store.set('bestStreak', G.bestStreak);
+  $('prog').style.width = '100%';
+  const ratio = sc / max;
+  if (G.unlimited) {
+    $('endScore').textContent = mapMode ? fmt(Math.round(sc / n)) : `${sc}/${n}`;
+    $('endMsg').textContent = mapMode ? `average points over ${n} station${n > 1 ? 's' : ''}` : `Best streak: ${G.bestStreak} in a row 🔥`;
+  } else {
+    $('endScore').textContent = mapMode ? fmt(sc) : `${sc}/${max}`;
+    $('endMsg').textContent = (mapMode ? `out of ${fmt(max)} · ` : '') + (ratio === 1 ? 'Perfect! Station master! 🎩' : ratio >= .8 ? 'Brilliant! 🌟' : ratio >= .6 ? 'Great work! 👏' : ratio >= .4 ? 'Not bad! 🚆' : 'Keep exploring the network! 🗺️');
   }
-  const best = store.get('best', 0); if (sc > best) store.set('best', sc);
-  store.set('played', store.get('played', 0) + 1);
-  $('endScore').textContent = `${sc}/${ROUND}`;
-  $('endMsg').textContent = sc === 10 ? 'Perfect! Station master! 🎩' : sc >= 8 ? 'Brilliant! 🌟' : sc >= 6 ? 'Great work! 👏' : sc >= 4 ? 'Not bad! 🚆' : 'Keep exploring the network! 🗺️';
-  $('endGrid').textContent = grid(G.results);
+  $('endGrid').textContent = n <= 20 ? grid(G.results) : '';
   $('shareBtn').style.display = G.daily ? 'block' : 'none';
-  $('recap').innerHTML = G.results.map(r => `<div><b>${r.ok ? '✅' : '❌'} ${r.n}</b><span>${r.ok ? '' : r.guess}</span></div>`).join('');
+  $('againBtn').style.display = G.unlimited ? 'block' : 'none';
+  $('recap').innerHTML = G.results.map(r => mapMode
+    ? `<div><b>${square(r)} ${r.n}</b><span>${fmtKm(r.d)} · ${fmt(r.pts)}</span></div>`
+    : `<div><b>${r.ok ? '✅' : '❌'} ${r.n}</b><span>${r.ok ? '' : r.guess}</span></div>`).join('');
   show('end');
 }
-async function share() {
-  const h = store.get('daily', {})[G.key];
-  const text = `🚆 Station Guesser #${dayNo(G.key)}  ${h.s}/${ROUND}\n${h.g}\nhttps://abcoathup.github.io/station-guesser/`;
+async function share(m = G.mode, key = G.key) {
+  const h = store.get(m === 'map' ? 'dailyMap' : 'daily', {})[key];
+  const text = m === 'map'
+    ? `🗺️ Station Guesser Map #${dayNo(key)}  ${fmt(h.s)}/${fmt(MAP_ROUND * 5000)}\n${h.g}\nhttps://abcoathup.github.io/station-guesser/`
+    : `🚆 Station Guesser #${dayNo(key)}  ${h.s}/${ROUND}\n${h.g}\nhttps://abcoathup.github.io/station-guesser/`;
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(text); toast('Copied! Paste it to share your score'); } catch (e) { toast('Couldn’t copy'); }
 }
 function showHint() {
   G.hinted = true; $('hintBtn').disabled = true;
-  $('hint').innerHTML = ST[G.qs[G.i].answer].lines.map(pill).join(''); $('hint').classList.add('on');
+  $('hint').innerHTML = ST[G.q.answer].lines.map(pill).join(''); $('hint').classList.add('on');
 }
 
 // ---------- Home ----------
 function home() {
-  const key = melDate(), n = dayNo(key), h = store.get('daily', {})[key];
+  $('panel').className = 'panel';
+  const m = mode(), mapMode = m === 'map';
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  const key = melDate(), n = dayNo(key), hist = store.get(mapMode ? 'dailyMap' : 'daily', {}), h = hist[key];
   const date = new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'long', day: 'numeric', month: 'short' });
+  const len = roundLen(m);
+  const got = mapMode ? `${fmt(h ? h.s : 0)} pts` : `${h ? h.s : 0}/${ROUND}`;
   $('todayCard').innerHTML = h
-    ? `<h2>Today · #${n} <span>${date}</span></h2><p>You got <b style="color:var(--navy)">${h.s}/${ROUND}</b>. New stations tomorrow!</p><div class="done-grid">${h.g}</div><button class="big-btn blue" id="shareToday">Share score</button>`
-    : `<h2>Today · #${n} <span>${date}</span></h2><p>Ten stations. Same photos for everyone today.</p><button class="big-btn" id="dailyBtn">Play today’s 10</button>`;
-  if (h) $('shareToday').onclick = () => { G = { key }; share(); };
+    ? `<h2>Today · #${n} <span>${date}</span></h2><p>You got <b style="color:var(--navy)">${got}</b>. New stations tomorrow!</p><div class="done-grid">${h.g}</div><button class="big-btn blue" id="shareToday">Share score</button>`
+    : `<h2>Today · #${n} <span>${date}</span></h2><p>${mapMode ? 'Five stations. Drop a pin where you think each one is. The closer you are, the more points you get.' : 'Ten stations. Pick the right name from four choices.'} Same photos for everyone today.</p><button class="big-btn" id="dailyBtn">Play today’s ${len}</button>`;
+  if (h) $('shareToday').onclick = () => share(m, key);
   else $('dailyBtn').onclick = () => start(true);
-  const hist = Object.entries(store.get('daily', {}));
-  const avg = hist.length ? (hist.reduce((a, [, v]) => a + v.s, 0) / hist.length).toFixed(1) : '–';
-  $('stats').innerHTML = `<div class="stat"><b>${hist.length}</b><span>Days played</span></div><div class="stat"><b>${avg}</b><span>Daily average</span></div><div class="stat"><b>${store.get('best', 0)}</b><span>Best score</span></div>`;
+  const days = Object.values(hist);
+  const avg = days.length ? days.reduce((a, v) => a + v.s, 0) / days.length : null;
+  $('stats').innerHTML = mapMode
+    ? `<div class="stat"><b>${days.length}</b><span>Days played</span></div><div class="stat"><b>${avg == null ? '–' : fmt(Math.round(avg))}</b><span>Daily average</span></div><div class="stat"><b>${fmt(store.get('bestMap', 0))}</b><span>Best day</span></div>`
+    : `<div class="stat"><b>${days.length}</b><span>Days played</span></div><div class="stat"><b>${avg == null ? '–' : avg.toFixed(1)}</b><span>Daily average</span></div><div class="stat"><b>${store.get('bestStreak', 0)}</b><span>Best streak</span></div>`;
   show('home');
 }
 $('strip').innerHTML = ['#152C6B', '#BE1014', '#279FD5', '#FFBE00', '#028430', '#F178AF'].map(c => `<i style="background:${c}"></i>`).join('');
-$('practiceBtn').onclick = () => start(false);
+document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { store.set('mode', b.dataset.m); home(); });
+$('unlimitedBtn').onclick = () => start(false);
+$('againBtn').onclick = () => start(false);
 $('nextBtn').onclick = next;
+$('guessBtn').onclick = guess;
 $('hintBtn').onclick = showHint;
-$('quitBtn').onclick = () => { $('panel').className = 'panel'; home(); };
+$('quitBtn').onclick = () => { if (G && G.unlimited && G.results.length) finish(); else home(); };
 $('homeBtn').onclick = home;
-$('shareBtn').onclick = share;
+$('shareBtn').onclick = () => share();
 $('zoomBtn').onclick = () => { $('viewImg').src = $('img').src; $('viewer').classList.add('on'); };
 $('viewClose').onclick = $('viewer').onclick = () => $('viewer').classList.remove('on');
 home();
